@@ -15,6 +15,7 @@ export default defineConfig({
       'celeborn-worker/oracle/test/**/*.test.ts',
       'geos/oracle/test/**/*.test.ts',
       'libarchive/oracle/test/**/*.test.ts',
+      'postgres/oracle/test/**/*.test.ts',
     ],
   },
 });
