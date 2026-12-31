@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { parse as parseYaml } from 'yaml';
 
 const oracleDir = dirname(fileURLToPath(import.meta.url));
-const repoRoot = join(oracleDir, '..', '..', '..');
+const repoRoot = join(oracleDir, '..', '..');
 const outDir = join(oracleDir, 'generated');
 const require = createRequire(import.meta.url);
 const bufBin = require.resolve('@bufbuild/buf/bin/buf');

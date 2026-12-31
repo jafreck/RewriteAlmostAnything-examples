@@ -119,7 +119,7 @@
       "timeoutMs": 3600000,
       "assetsPath": "oracle",
       "readablePaths": [
-        "../../node_modules"
+        "../node_modules"
       ],
       "network": "loopback",
       "services": [

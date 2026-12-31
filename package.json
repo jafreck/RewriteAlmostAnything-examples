@@ -1,0 +1,49 @@
+{
+  "name": "rewrite-almost-anything-examples",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Migration configurations and verification oracles for Rewrite Almost Anything (RAA)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jafreck/RewriteAlmostAnything-examples.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "build:celeborn-proto": "node celeborn-worker/oracle/build-proto.ts",
+    "pretypecheck": "npm run build:celeborn-proto",
+    "typecheck": "tsc --noEmit",
+    "lint": "npm run typecheck && oxlint --type-aware --deny-warnings celeborn-worker/oracle geos/oracle/test libarchive/oracle vitest.config.ts",
+    "pretest": "npm run build:celeborn-proto",
+    "test": "vitest run",
+    "pretest:celeborn": "npm run build:celeborn-proto",
+    "test:celeborn": "vitest run celeborn-worker/oracle/test",
+    "test:geos": "vitest run geos/oracle/test",
+    "test:libarchive": "vitest run libarchive/oracle/test",
+    "preverify:celeborn": "npm run build:celeborn-proto",
+    "verify:celeborn": "node celeborn-worker/oracle/oracle.ts verify",
+    "precertify:celeborn:jvm": "npm run build:celeborn-proto",
+    "certify:celeborn:jvm": "node celeborn-worker/oracle/oracle.ts certify-jvm",
+    "build:libarchive-ref": "node libarchive/oracle/oracle.ts build-reference --source libarchive/source"
+  },
+  "devDependencies": {
+    "@bufbuild/buf": "^1.76.0",
+    "@bufbuild/protobuf": "^2.17.0",
+    "@bufbuild/protoc-gen-es": "^2.17.0",
+    "@types/node": "^26.6.12",
+    "lz4js": "^0.2.0",
+    "oxlint": "^1.98.0",
+    "oxlint-tsgolint": "^7.1.2000",
+    "parse-prometheus-text-format": "^1.1.1",
+    "roaring-wasm": "^1.1.0",
+    "saxes": "^6.0.0",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "vitest": "5.1.2",
+    "xxhash-wasm": "^1.1.0",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  }
+}

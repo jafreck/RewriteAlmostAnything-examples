@@ -9,10 +9,11 @@ import {
   GEOS_PINNED_VERSION,
   PROTOCOL_VERSION,
   sha256,
-} from '../../examples/geos/oracle/lib.mjs';
+} from '../lib.mjs';
 
-const oracleScript = resolve('examples/geos/oracle/oracle.mjs');
-const mutateScript = resolve('examples/geos/oracle/mutate.mjs');
+const oracleDir = resolve(import.meta.dirname, '..');
+const oracleScript = resolve(oracleDir, 'oracle.mjs');
+const mutateScript = resolve(oracleDir, 'mutate.mjs');
 
 function packUstar(entries: Array<[string, Buffer]>): Buffer {
   const chunks: Buffer[] = [];

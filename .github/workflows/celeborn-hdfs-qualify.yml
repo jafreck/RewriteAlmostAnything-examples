@@ -4,12 +4,12 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'examples/celeborn-worker/**'
+      - 'celeborn-worker/**'
       - '.github/workflows/celeborn-hdfs-qualify.yml'
   push:
     branches: [main]
     paths:
-      - 'examples/celeborn-worker/**'
+      - 'celeborn-worker/**'
       - '.github/workflows/celeborn-hdfs-qualify.yml'
   schedule:
     - cron: '0 6 * * 1'
@@ -89,7 +89,7 @@ jobs:
           if [[ -n "${{ inputs.case }}" ]]; then
             CASE_ARGS=(--case "${{ inputs.case }}")
           fi
-          node examples/celeborn-worker/oracle/oracle.ts certify-jvm \
+          node celeborn-worker/oracle/oracle.ts certify-jvm \
             --source "${RUNNER_TEMP}/celeborn-0.7.0" \
             --suite core \
             --client "${{ inputs.client || 'jvm' }}" \
@@ -146,7 +146,7 @@ jobs:
           if [[ -n "${{ inputs.case }}" ]]; then
             CASE_ARGS=(--case "${{ inputs.case }}")
           fi
-          node examples/celeborn-worker/oracle/oracle.ts certify-jvm \
+          node celeborn-worker/oracle/oracle.ts certify-jvm \
             --source "${RUNNER_TEMP}/celeborn-0.7.0" \
             --suite hdfs \
             --client "${{ inputs.client || 'jvm' }}" \
@@ -161,7 +161,7 @@ jobs:
           if [[ -n "${{ inputs.case }}" ]]; then
             CASE_ARGS=(--case "${{ inputs.case }}")
           fi
-          node examples/celeborn-worker/oracle/oracle.ts certify-jvm \
+          node celeborn-worker/oracle/oracle.ts certify-jvm \
             --source "${RUNNER_TEMP}/celeborn-0.7.0" \
             --suite s3 \
             --client "${{ inputs.client || 'jvm' }}" \

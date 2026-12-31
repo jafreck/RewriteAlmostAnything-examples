@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "module": "NodeNext",
+    "target": "ES2024",
+    "types": ["node"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "rootDir": ".",
+    "erasableSyntaxOnly": true,
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": [
+    "celeborn-worker/oracle/**/*.ts",
+    "geos/oracle/test/**/*.ts",
+    "libarchive/oracle/**/*.ts",
+    "vitest.config.ts"
+  ]
+}

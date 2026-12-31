@@ -4,12 +4,12 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'examples/celeborn-worker/oracle/client/shuffle-client.ts'
+      - 'celeborn-worker/oracle/client/shuffle-client.ts'
       - '.github/workflows/celeborn-wire-client-qualify.yml'
   push:
     branches: [main]
     paths:
-      - 'examples/celeborn-worker/oracle/client/shuffle-client.ts'
+      - 'celeborn-worker/oracle/client/shuffle-client.ts'
       - '.github/workflows/celeborn-wire-client-qualify.yml'
   workflow_dispatch:
 

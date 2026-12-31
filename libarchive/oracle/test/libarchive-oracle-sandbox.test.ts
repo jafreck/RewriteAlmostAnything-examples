@@ -2,27 +2,10 @@ import { spawnSync } from 'node:child_process';
 import { chmod, copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { Sandbox, SandboxUnavailableError } from '@cadre-dev/framework/sandbox';
 import { describe, expect, it } from 'vitest';
-import { parseConfig } from '../../../src/config.ts';
-import { verifyConfinement } from '../../../src/platform.ts';
-import { runInSandbox } from '../../../src/verification/sandbox.ts';
-import type { DifferentialReport } from '../../../examples/libarchive/oracle/types.ts';
+import type { DifferentialReport } from '../types.ts';
 
-async function canConfine(): Promise<boolean> {
-  if (process.platform === 'win32') return false;
-  const dir = await mkdtemp(join(tmpdir(), 'raa-libarchive-confine-'));
-  try {
-    const sandbox = new Sandbox({ mode: 'auto', scratchBaseDir: dir });
-    await verifyConfinement(sandbox, dir);
-    return true;
-  } catch (error) {
-    if (error instanceof SandboxUnavailableError) return false;
-    throw error;
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-}
+const oracleDir = resolve(import.meta.dirname, '..');
 
 const NATIVE_BSDTAR_STUB_C = `
 #include <stdio.h>
@@ -135,9 +118,8 @@ async function installNativeStubBinaries(dir: string, bsdtarBin: string, probeBi
   }
 }
 
-describe('libarchive oracle OS sandbox compatibility', () => {
-  it('runs oracle.ts differential with native C stubs, compiled rusage-exec delta RSS, shar /bin/sh unpack, dynamic traversal, and log capture inside runInSandbox', async () => {
-    if (!(await canConfine())) return;
+describe('libarchive oracle native differential execution', () => {
+  it('runs oracle.ts differential with native C stubs, compiled rusage-exec delta RSS, shar /bin/sh unpack, dynamic traversal, and log capture', async () => {
     const ccCheck = spawnSync('cc', ['--version'], { encoding: 'utf8' });
     if (ccCheck.status !== 0) return;
 
@@ -146,7 +128,9 @@ describe('libarchive oracle OS sandbox compatibility', () => {
       const sourceDir = join(root, 'source');
       const targetDir = join(root, 'target');
       const refDir = join(root, 'ref-bins');
+      const logDir = join(root, 'logs');
       await mkdir(sourceDir, { recursive: true });
+      await mkdir(logDir, { recursive: true });
       await mkdir(join(targetDir, 'crates', 'libarchive-cli', 'src'), { recursive: true });
       await mkdir(join(targetDir, 'target', 'debug'), { recursive: true });
       await writeFile(join(targetDir, 'Cargo.toml'), '[workspace]\nmembers = ["crates/libarchive-cli"]\nresolver = "2"\n');
@@ -175,7 +159,7 @@ describe('libarchive oracle OS sandbox compatibility', () => {
       await installNativeStubBinaries(refDir, bsdtarStubBin, probeStubBin);
       await installNativeStubBinaries(join(targetDir, 'target', 'debug'), bsdtarStubBin, probeStubBin);
 
-      const rusageSrc = resolve('examples/libarchive/oracle/c/rusage-exec.c');
+      const rusageSrc = join(oracleDir, 'c', 'rusage-exec.c');
       const rusageBin = join(refDir, 'rusage-exec');
       const compileRes = spawnSync(
         'cc',
@@ -184,53 +168,31 @@ describe('libarchive oracle OS sandbox compatibility', () => {
       );
       expect(compileRes.status).toBe(0);
 
-      const oracleAssets = resolve('examples/libarchive/oracle');
-      const spec = parseConfig(
-        {
-          name: 'libarchive-sbx-sys',
-          stateDir: join(root, 'state'),
-          source: { path: sourceDir, languages: ['c'] },
-          target: {
-            path: targetDir,
-            language: 'rust',
-            oracle: {
-              command: `node "$RAA_ORACLE_ASSETS/oracle.ts" differential --target "$RAA_TARGET_PATH" --reference-dir "${refDir}" --skip-upstream-uu`,
-              assetsPath: oracleAssets,
-              readablePaths: [refDir],
-              network: 'none',
-              confinement: 'confined',
-            },
+      const oracleScript = join(oracleDir, 'oracle.ts');
+      for (const caseId of [
+        'format-shar-and-shardump-write',
+        'streaming-memory-and-bomb-bounds',
+        'security-extraction-hardening',
+      ]) {
+        const res = spawnSync(
+          process.execPath,
+          [oracleScript, 'differential', '--target', targetDir, '--reference-dir', refDir, '--skip-upstream-uu', '--case', caseId],
+          {
+            encoding: 'utf8',
+            env: { ...process.env, RAA_ORACLE_FILTER: caseId, RAA_ORACLE_LOG_DIR: logDir },
           },
-        },
-        root,
-      );
-
-      const ac = new AbortController();
-      await runInSandbox(spec, { cwd: targetDir, sourceRoot: sourceDir, signal: ac.signal }, async job => {
-        for (const caseId of [
-          'format-shar-and-shardump-write',
-          'streaming-memory-and-bomb-bounds',
-          'security-extraction-hardening',
-        ]) {
-          const res = await job.exec(
-            `${spec.target.oracle!.command} --case ${caseId}`,
-            { RAA_ORACLE_FILTER: caseId },
-            { oracle: true },
-          );
-          expect(res.exitCode, `case ${caseId} stderr=${res.stderr} stdout=${res.stdout}`).toBe(0);
-          expect(res.stdout).toContain(`PASS [${caseId}]`);
-        }
-
-        const failRes = await job.exec(
-          `${spec.target.oracle!.command} --case nonexistent-case`,
-          undefined,
-          { oracle: true },
         );
-        expect(failRes.exitCode).toBe(2);
-        expect(failRes.logDir).toBeTruthy();
-        const stderrLog = await readFile(join(failRes.logDir!, 'oracle.stderr.log'), 'utf8');
-        expect(stderrLog).toContain('Unknown oracle case: nonexistent-case');
-      });
+        expect(res.status, `case ${caseId} stderr=${res.stderr} stdout=${res.stdout}`).toBe(0);
+        expect(res.stdout).toContain(`PASS [${caseId}]`);
+      }
+
+      const failRes = spawnSync(
+        process.execPath,
+        [oracleScript, 'differential', '--target', targetDir, '--reference-dir', refDir, '--skip-upstream-uu', '--case', 'nonexistent-case'],
+        { encoding: 'utf8', env: { ...process.env, RAA_ORACLE_LOG_DIR: logDir } },
+      );
+      expect(failRes.status).toBe(2);
+      expect(failRes.stderr).toContain('Unknown oracle case: nonexistent-case');
 
       const rusageOutFile = join(root, 'rusage-check.json');
       const directRusage = spawnSync(rusageBin, ['--rusage-out', rusageOutFile, '--', probeStubBin, 'inspect', 'sample.tar'], {

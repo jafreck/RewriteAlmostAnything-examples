@@ -3,10 +3,8 @@ import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, it, onTestFinished } from 'vitest';
-import { load } from '../../src/config.ts';
-import { checkCapabilities } from '../../src/languages/index.ts';
-import { auditCandidateWorkspace } from '../../examples/libarchive/oracle/audit.ts';
-import { MismatchError, SetupError } from '../../examples/libarchive/oracle/errors.ts';
+import { auditCandidateWorkspace } from '../audit.ts';
+import { MismatchError, SetupError } from '../errors.ts';
 import {
   CURATED_UPSTREAM_UU_FIXTURES,
   LARGE_STREAM_ENTRY_BYTES,
@@ -20,20 +18,20 @@ import {
   collectUpstreamUuFixtures,
   mutateArchiveBuffer,
   writeStreamingTarGz,
-} from '../../examples/libarchive/oracle/fixtures.ts';
-import { SCENARIO_CATALOG, certifyReference, differential } from '../../examples/libarchive/oracle/oracle.ts';
-import { buildReferenceBinaries, verifyReferenceIdentity } from '../../examples/libarchive/oracle/reference.ts';
+} from '../fixtures.ts';
+import { SCENARIO_CATALOG, certifyReference, differential } from '../oracle.ts';
+import { buildReferenceBinaries, verifyReferenceIdentity } from '../reference.ts';
 import {
   compareMutationalFuzz,
   normalizeFormatName,
   stripVolatileFields,
-} from '../../examples/libarchive/oracle/scenarios/index.ts';
+} from '../scenarios/index.ts';
 import {
   COVERAGE_CATEGORIES,
   type BinarySet,
   type ExecFn,
   type NormalizedInspectResult,
-} from '../../examples/libarchive/oracle/types.ts';
+} from '../types.ts';
 import {
   assertZipWireMetadata,
   createMulberry32,
@@ -41,9 +39,9 @@ import {
   encodeBase64Archive,
   encodeUuencode,
   sha256,
-} from '../../examples/libarchive/oracle/util.ts';
+} from '../util.ts';
 
-const exampleDir = resolve('examples/libarchive');
+const exampleDir = resolve(import.meta.dirname, '../..');
 const FULL_VERSION_LINE =
   'bsdtar 3.8.12 - libarchive 3.8.12 zlib/1.3.1 liblzma/5.6.2 bz2lib/1.0.8 liblz4/1.10.0 libzstd/1.5.6 liblzo2/2.10 libxml2/2.9.13 CommonCrypto/system';
 
@@ -432,17 +430,24 @@ function createFakeExec(candDir: string, behavior: FakeBehavior = {}): ExecFn {
   return execFn;
 }
 
-it('loads examples/libarchive/migration.config.json cleanly and matches protocol.json and SCENARIO_CATALOG', async () => {
-  const spec = load(join(exampleDir, 'migration.config.json'));
+it('loads libarchive/migration.config.json cleanly and matches protocol.json and SCENARIO_CATALOG', async () => {
+  const spec = JSON.parse(await readFile(join(exampleDir, 'migration.config.json'), 'utf8')) as {
+    name: string;
+    source: { languages: string[] };
+    target: {
+      language: string;
+      commands?: { lint?: string | { workspace?: string } };
+      oracle?: { network?: string; command: string };
+    };
+  };
   expect(spec.name).toBe('libarchive-rs');
   expect(spec.source.languages).toEqual(['c']);
   expect(spec.target.language).toBe('rust');
-  expect(spec.target.oracle?.network).toBe('none');
+  expect(spec.target.oracle?.network ?? 'none').toBe('none');
   expect(spec.target.oracle?.command).toContain('oracle.ts');
   expect(spec.target.oracle?.command).toContain('differential');
   const lintCmd = spec.target.commands?.lint;
   expect(lintCmd && typeof lintCmd === 'object' ? lintCmd.workspace : '').toContain('-F unsafe_code');
-  expect(() => checkCapabilities(spec)).not.toThrow();
 
   const protocol = JSON.parse(await readFile(join(exampleDir, 'oracle', 'protocol.json'), 'utf8')) as {
     protocol: string;

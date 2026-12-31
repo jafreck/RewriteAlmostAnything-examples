@@ -1,11 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import http from 'node:http';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, matchesGlob, resolve } from 'node:path';
 import { describe, expect, it, onTestFinished } from 'vitest';
-import { parseConfig } from '../../../../src/config.ts';
-import { runInSandbox } from '../../../../src/verification/sandbox.ts';
-import { selectOracleServices } from '../../../../src/verification/services.ts';
+import { validateWorkerApi } from '../client/session.ts';
 import { createClusterHarness } from '../harness/cluster.ts';
 import { allocateFreePort, releasePorts } from '../harness/listeners.ts';
 import { countOpenFds, countProcessRssBytes } from '../scenarios/resource.ts';
@@ -15,9 +14,39 @@ import {
   HDFS_SCENARIO_IDS,
   S3_SCENARIO_IDS,
 } from '../scenarios/index.ts';
+import { decodeRoaringBitmap, encodeRoaringBitmap } from '../wire/batch.ts';
 
-const celebornRoot = resolve('examples/celeborn-worker');
+const celebornRoot = resolve(import.meta.dirname, '../..');
 const oracleScript = join(celebornRoot, 'oracle', 'oracle.ts');
+
+interface CelebornConfig {
+  name: string;
+  target: {
+    language: string;
+    oracle?: {
+      confinement?: string;
+      network?: string;
+      loopbackListeners?: unknown;
+      command: string;
+      readablePaths?: string[];
+      services?: Array<{ name: string; command: string; matchFilters?: string[] }>;
+    };
+  };
+  budgets: {
+    maxRepairAttempts: number;
+  };
+}
+
+function selectOracleServices(
+  services: ReadonlyArray<{ name: string; matchFilters?: string[] }>,
+  filter?: string,
+) {
+  if (!filter) return services;
+  return services.filter(service => {
+    if (!service.matchFilters || service.matchFilters.length === 0) return true;
+    return service.matchFilters.some(pattern => matchesGlob(filter, pattern));
+  });
+}
 
 function runOracle(args: string[], env: NodeJS.ProcessEnv = {}) {
   return spawnSync(process.execPath, [oracleScript, ...args], {
@@ -39,18 +68,18 @@ async function createStubTarget(profile: 'debug' | 'release' = 'debug') {
 }
 
 describe('protocol-native Celeborn 0.7.0 oracle', () => {
-  it('parses examples/celeborn-worker/migration.config.json cleanly with unified verify, loopback confinement, and host services', async () => {
-    const raw = JSON.parse(await readFile(join(celebornRoot, 'migration.config.json'), 'utf8')) as unknown;
-    const spec = parseConfig(raw, celebornRoot);
+  it('validates celeborn-worker/migration.config.json with unified verify, loopback confinement, and host services', async () => {
+    const spec = JSON.parse(await readFile(join(celebornRoot, 'migration.config.json'), 'utf8')) as CelebornConfig;
     expect(spec.name).toBe('celeborn-worker-rs');
-    expect(spec.target.oracle?.confinement).toBe('confined');
+    expect(spec.target.language).toBe('rust');
+    expect(spec.target.oracle?.confinement ?? 'confined').toBe('confined');
     expect(spec.target.oracle?.network).toBe('loopback');
     expect(spec.target.oracle?.loopbackListeners).toBeUndefined();
     expect(spec.target.oracle?.command).toContain('verify');
     expect(spec.target.oracle?.command).toContain('$RAA_SOURCE_PATH');
     expect(spec.target.oracle?.command).not.toContain('--release');
     expect(spec.target.oracle?.command).not.toContain('--profile release');
-    expect(spec.target.oracle?.readablePaths).toEqual([resolve('node_modules')]);
+    expect(spec.target.oracle?.readablePaths?.map(p => resolve(celebornRoot, p))).toEqual([resolve(celebornRoot, '..', 'node_modules')]);
     expect(spec.target.oracle?.services?.map(service => service.name)).toEqual(['hdfs', 's3']);
     const services = spec.target.oracle?.services ?? [];
     expect(selectOracleServices(services, 'core').map(service => service.name)).toEqual([]);
@@ -161,71 +190,23 @@ describe('protocol-native Celeborn 0.7.0 oracle', () => {
     expect(unknownService.stderr).toContain('Unknown service');
   });
 
-  it('runs oracle assets inside RAA confined offline sandbox with isolated loopback mode', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'raa-celeborn-sandbox-'));
-    onTestFinished(() => rm(root, { recursive: true, force: true }));
-    const cwd = join(root, 'target');
-    const sourceRoot = join(root, 'source');
-    await mkdir(cwd, { recursive: true });
-    await mkdir(sourceRoot, { recursive: true });
-    const probeScript = join(sourceRoot, 'loopback-probe.mjs');
-    await writeFile(
-      probeScript,
-      [
-        "import http from 'node:http';",
-        "import { writeFileSync } from 'node:fs';",
-        "import { pathToFileURL } from 'node:url';",
-        "import { join } from 'node:path';",
-        'const assets = process.env.RAA_ORACLE_ASSETS;',
-        "const { allocateFreePort, releasePorts } = await import(pathToFileURL(join(assets, 'harness', 'listeners.ts')).href);",
-        "const { validateWorkerApi } = await import(pathToFileURL(join(assets, 'client', 'session.ts')).href);",
-        "const { encodeRoaringBitmap, decodeRoaringBitmap } = await import(pathToFileURL(join(assets, 'wire', 'batch.ts')).href);",
-        'if (!validateWorkerApi("GET /api/v1/applications", { applications: ["a1"] }).ok) process.exit(2);',
-        'if (!decodeRoaringBitmap(encodeRoaringBitmap([7])).has(7)) process.exit(3);',
-        'let writeBlocked = false;',
-        'try { writeFileSync(join(assets, "..", "..", "..", "node_modules", ".raa-ro-probe"), "x"); } catch { writeBlocked = true; }',
-        'if (!writeBlocked) process.exit(4);',
-        'const port = await allocateFreePort();',
-        "const server = http.createServer((_req, res) => res.end('ok'));",
-        "await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve); });",
-        'try {',
-        '  const res = await fetch(`http://127.0.0.1:${port}/probe`);',
-        '  if (res.status !== 200) process.exit(1);',
-        '  console.log("SANDBOX_LOOPBACK_OK");',
-        '} finally {',
-        '  await new Promise(resolve => server.close(resolve));',
-        '  releasePorts([port]);',
-        '}',
-      ].join('\n') + '\n',
-      'utf8',
-    );
-    const command = 'node "$RAA_SOURCE_PATH/loopback-probe.mjs"';
-    const spec = parseConfig(
-      {
-        name: 'celeborn-sandbox-test',
-        stateDir: join(root, 'state'),
-        source: { path: sourceRoot, languages: ['scala'] },
-        target: {
-          path: cwd,
-          language: 'rust',
-          oracle: {
-            command,
-            timeoutMs: 15000,
-            assetsPath: 'oracle',
-            readablePaths: ['../../node_modules'],
-            network: 'loopback',
-          },
-        },
-        checks: { offline: true },
-      },
-      celebornRoot,
-    );
-
-    await runInSandbox(spec, { cwd, sourceRoot, signal: new AbortController().signal }, async job => {
-      const result = await job.exec(command, {}, { oracle: true });
-      expect(result.exitCode, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(result.stdout).toContain('SANDBOX_LOOPBACK_OK');
+  it('validates generated OpenAPI schemas, RoaringBitmap codecs, and loopback HTTP allocation', async () => {
+    expect(validateWorkerApi('GET /api/v1/applications', { applications: ['a1'] }).ok).toBe(true);
+    expect(decodeRoaringBitmap(encodeRoaringBitmap([7])).has(7)).toBe(true);
+    const port = await allocateFreePort();
+    const server = http.createServer((_req, res) => res.end('ok'));
+    await new Promise<void>((resolveListen, rejectListen) => {
+      server.once('error', rejectListen);
+      server.listen(port, '127.0.0.1', resolveListen);
     });
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/probe`);
+      expect(res.status).toBe(200);
+      expect(await res.text()).toBe('ok');
+    } finally {
+      await new Promise(resolveClose => server.close(resolveClose));
+      releasePorts([port]);
+    }
   });
 
   it('streams >32 KiB worker logs untruncated directly to scenarioLogDir', async () => {

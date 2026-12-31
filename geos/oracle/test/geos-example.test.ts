@@ -1,39 +1,42 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
-import { parseConfig } from '../../src/config.ts';
-import { language } from '../../src/languages/index.ts';
 import {
   GEOS_PINNED_COMMIT, PROTOCOL_VERSION,
   canonicalizeGeometry, compareGeometries, compareNumbers, compareResponse, geometryStats, parseWkt, readTarArchive,
-} from '../../examples/geos/oracle/lib.mjs';
+} from '../lib.mjs';
 import {
   SUITE_METADATA, UNIT_MAP, buildCapiSuites, parseXmlTestFile,
-} from '../../examples/geos/oracle/suites.mjs';
+} from '../suites.mjs';
+
+const geosRoot = resolve(import.meta.dirname, '../..');
 
 it('validates the GEOS migration configuration, source scope, and policy', () => {
-  const configDir = resolve('examples/geos');
-  const raw = JSON.parse(readFileSync(resolve(configDir, 'migration.config.json'), 'utf8'));
-  const spec = parseConfig(raw, configDir);
+  const spec = JSON.parse(readFileSync(resolve(geosRoot, 'migration.config.json'), 'utf8')) as {
+    name: string;
+    source: { languages: string[]; include?: string[]; exclude?: string[] };
+    target: { language: string; oracle?: { command: string; network?: string } };
+    policy: { allowExternalDependencies?: boolean; prohibitedDependencies?: string[] };
+    checks?: { offline?: boolean };
+    guidance: string[];
+  };
   expect(spec.name).toBe('geos-rs');
   expect(spec.source.languages).toEqual(['cpp']);
   expect(spec.target.language).toBe('rust');
-  expect(language(spec, 'cpp').id).toBe('cpp');
-  expect(language(spec, 'rust').id).toBe('rust');
   expect(spec.policy.allowExternalDependencies).toBe(false);
-  expect(spec.checks.offline).toBe(false);
-  expect(spec.source.exclude).not.toContain('include/geos/vend');
-  expect(spec.source.exclude).not.toContain('src/deps');
-  expect(spec.source.include).not.toContain('include/geos/**');
-  expect(spec.source.include).not.toContain('src/**');
+  expect(spec.checks?.offline ?? false).toBe(false);
+  expect(spec.source.exclude ?? []).not.toContain('include/geos/vend');
+  expect(spec.source.exclude ?? []).not.toContain('src/deps');
+  expect(spec.source.include ?? []).not.toContain('include/geos/**');
+  expect(spec.source.include ?? []).not.toContain('src/**');
   for (const ambiguous of ['geos', 'geo', 'wkt', 'wkb', 'geojson', 'proj']) {
-    expect(spec.policy.prohibitedDependencies).not.toContain(ambiguous);
+    expect(spec.policy.prohibitedDependencies ?? []).not.toContain(ambiguous);
   }
   expect(spec.target.oracle?.command).toContain('oracle.mjs');
   expect(spec.target.oracle?.command).toContain('verify');
   expect(spec.target.oracle?.command).toContain('--release');
   expect(spec.target.oracle?.command).toContain('--profile release');
-  expect(spec.target.oracle?.network).toBe('none');
+  expect(spec.target.oracle?.network ?? 'none').toBe('none');
   const guidanceText = spec.guidance.join('\n');
   expect(guidanceText).toContain(GEOS_PINNED_COMMIT);
   expect(guidanceText).toContain(PROTOCOL_VERSION);
@@ -43,7 +46,7 @@ it('validates the GEOS migration configuration, source scope, and policy', () =>
 });
 
 it('keeps protocol.json aligned with every C-API suite operation', () => {
-  const protocol = JSON.parse(readFileSync(resolve('examples/geos/oracle/protocol.json'), 'utf8'));
+  const protocol = JSON.parse(readFileSync(resolve(geosRoot, 'oracle/protocol.json'), 'utf8'));
   expect(protocol.protocol).toBe(PROTOCOL_VERSION);
   const allDeclared = new Set([...protocol.operations.xmlTester, ...protocol.operations.capi]);
   const specKeys = new Set(Object.keys(protocol.operationSpecs));
