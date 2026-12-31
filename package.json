@@ -16,18 +16,21 @@
     "build:celeborn-proto": "node celeborn-worker/oracle/build-proto.ts",
     "pretypecheck": "npm run build:celeborn-proto",
     "typecheck": "tsc --noEmit",
-    "lint": "npm run typecheck && oxlint --type-aware --deny-warnings celeborn-worker/oracle geos/oracle/test libarchive/oracle vitest.config.ts",
+    "lint": "npm run typecheck && oxlint --type-aware --deny-warnings celeborn-worker/oracle geos/oracle/test libarchive/oracle postgres/oracle vitest.config.ts",
     "pretest": "npm run build:celeborn-proto",
     "test": "vitest run",
     "pretest:celeborn": "npm run build:celeborn-proto",
     "test:celeborn": "vitest run celeborn-worker/oracle/test",
     "test:geos": "vitest run geos/oracle/test",
     "test:libarchive": "vitest run libarchive/oracle/test",
+    "test:postgres": "vitest run postgres/oracle/test",
     "preverify:celeborn": "npm run build:celeborn-proto",
     "verify:celeborn": "node celeborn-worker/oracle/oracle.ts verify",
     "precertify:celeborn:jvm": "npm run build:celeborn-proto",
     "certify:celeborn:jvm": "node celeborn-worker/oracle/oracle.ts certify-jvm",
-    "build:libarchive-ref": "node libarchive/oracle/oracle.ts build-reference --source libarchive/source"
+    "build:libarchive-ref": "node libarchive/oracle/oracle.ts build-reference --source libarchive/source",
+    "build:postgres-ref": "node postgres/oracle/oracle.ts build-reference --source postgres/source",
+    "certify:postgres:ref": "node postgres/oracle/oracle.ts certify-reference --source postgres/source"
   },
   "devDependencies": {
     "@bufbuild/buf": "^1.76.0",

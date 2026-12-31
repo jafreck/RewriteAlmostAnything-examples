@@ -14,6 +14,7 @@
     "celeborn-worker/oracle/**/*.ts",
     "geos/oracle/test/**/*.ts",
     "libarchive/oracle/**/*.ts",
+    "postgres/oracle/**/*.ts",
     "vitest.config.ts"
   ]
 }
