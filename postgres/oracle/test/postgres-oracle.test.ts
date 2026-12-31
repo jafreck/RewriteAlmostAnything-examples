@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { matchesGlob } from 'node:path/posix';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import {
   ALLOWED_SYS_CRATES,
@@ -198,46 +199,77 @@ describe('postgres example config and oracle', () => {
     expect(spec.target.oracle?.assetsPath).toBeUndefined();
     expect(spec.target.oracle?.readablePaths).toEqual(['./oracle', '../node_modules']);
     expect(spec.target.oracle?.command).toContain('$RAA_SOURCE_PATH/../oracle/oracle.ts');
+    const matchesAny = (patterns: readonly string[], file: string): boolean =>
+      patterns.some(pattern => matchesGlob(file, pattern) || matchesGlob(file, `${pattern}/**`));
     expect(spec.source.languages).toEqual(['c']);
-    expect(spec.source.include).toContain('src/fe_utils/**');
-    expect(spec.source.include).toContain('src/interfaces/libpq/**');
-    expect(spec.source.include).toContain('src/pl/plperl/**');
-    expect(spec.source.include).toContain('src/pl/plpython/**');
-    expect(spec.source.include).toContain('src/pl/tcl/**');
-    expect(spec.source.include).toContain('src/bin/**');
-    expect(spec.source.include).toContain('contrib/**');
-    expect(spec.source.exclude).not.toContain('src/bin/pg_walsummary');
-    expect(spec.source.exclude).not.toContain('src/backend/jit/llvm');
-    expect(spec.source.exclude).not.toContain('src/backend/libpq/be-secure-gssapi.c');
-    expect(spec.source.exclude).not.toContain('src/backend/utils/mb/conversion_procs');
-    expect(spec.source.exclude).not.toContain('contrib/hstore_plpython');
-    expect(spec.source.exclude).not.toContain('contrib/sslinfo');
-    expect(spec.source.exclude).toContain('src/include/port/win32*');
-    expect(spec.source.exclude).toContain('src/backend/snowball/libstemmer');
-    expect(spec.source.exclude).toContain('src/include/port/atomics');
-    expect(spec.source.exclude).toContain('src/timezone/zic.c');
-    expect(spec.source.assets.some(asset => asset.path.endsWith('.h'))).toBe(false);
-    const assetPaths = new Set(spec.source.assets.map(asset => asset.path));
-    expect(assetPaths.has('src/pl/plpgsql/src/pl_gram.y')).toBe(true);
-    expect(assetPaths.has('src/backend/catalog/system_views.sql')).toBe(true);
-    expect(assetPaths.has('src/backend/catalog/information_schema.sql')).toBe(true);
-    expect(assetPaths.has('src/backend/utils/misc/guc_parameters.dat')).toBe(true);
-    expect(assetPaths.has('src/include/catalog/pg_*.dat')).toBe(true);
-    expect(assetPaths.has('src/backend/snowball/stopwords/*.stop')).toBe(true);
-    expect(assetPaths.has('src/timezone/data/tzdata.zi')).toBe(true);
-    expect(assetPaths.has('src/timezone/tznames/Default')).toBe(true);
-    expect(assetPaths.has('src/backend/utils/mb/Unicode/*.map')).toBe(true);
-    expect(assetPaths.has('src/pl/plperl/*.control')).toBe(true);
-    expect(assetPaths.has('src/pl/plpython/*.control')).toBe(true);
-    expect(assetPaths.has('src/pl/tcl/*.control')).toBe(true);
-    expect(assetPaths.has('contrib/*/*.control')).toBe(true);
-    expect(assetPaths.has('contrib/*/*--*.sql')).toBe(true);
-    expect(assetPaths.has('contrib/*/*.rules')).toBe(true);
-    for (const asset of spec.source.assets) {
-      if (asset.role === 'deliverable') {
-        expect(asset.targetPath).toBeTruthy();
-      }
+    for (const file of [
+      'src/fe_utils/psqlscan.c',
+      'src/interfaces/libpq/fe-connect.c',
+      'src/pl/plpgsql/src/pl_handler.c',
+      'src/pl/plperl/plperl.c',
+      'src/pl/plpython/plpy_main.c',
+      'src/pl/tcl/pltcl.c',
+      'src/bin/pg_walsummary/pg_walsummary.c',
+      'src/backend/jit/llvm/llvmjit.c',
+      'src/backend/libpq/be-secure-gssapi.c',
+      'src/backend/utils/mb/conversion_procs/utf8_and_iso8859/utf8_and_iso8859.c',
+      'contrib/hstore_plpython/hstore_plpython.c',
+      'contrib/sslinfo/sslinfo.c',
+    ]) {
+      expect(matchesAny(spec.source.include, file)).toBe(true);
+      expect(matchesAny(spec.source.exclude, file)).toBe(false);
     }
+    for (const excluded of [
+      'src/include/port/win32_port.h',
+      'src/port/win32error.c',
+      'src/port/strlcpy.c',
+      'src/port/pg_crc32c_sse42.c',
+      'src/backend/snowball/libstemmer/stem_UTF_8_english.c',
+      'src/include/port/atomics/generic.h',
+      'src/timezone/zic.c',
+      'src/bin/pgevent/pgevent.c',
+      'contrib/sepgsql/hooks.c',
+      'contrib/xml2/xpath.c',
+    ]) {
+      expect(matchesAny(spec.source.exclude, excluded)).toBe(true);
+    }
+    expect(spec.source.assets.some(asset => asset.path.endsWith('.h'))).toBe(false);
+    const refAssets = spec.source.assets.filter(asset => !asset.targetPath).map(asset => asset.path);
+    const delivAssets = spec.source.assets.filter(asset => Boolean(asset.targetPath)).map(asset => asset.path);
+    for (const refFile of [
+      'src/backend/parser/gram.y',
+      'src/pl/plpgsql/src/pl_gram.y',
+      'src/bin/psql/psqlscanslash.l',
+      'src/backend/snowball/snowball_create.pl',
+      'src/test/regress/parallel_schedule',
+      'src/test/isolation/isolation_schedule',
+    ]) {
+      expect(refAssets.some(pattern => matchesGlob(refFile, pattern))).toBe(true);
+    }
+    for (const delivFile of [
+      'src/pl/plpgsql/src/plpgsql--1.0.sql',
+      'src/pl/plperl/plperl.control',
+      'src/pl/plpython/plpython3u.control',
+      'src/pl/tcl/pltcl.control',
+      'src/backend/catalog/system_views.sql',
+      'src/backend/catalog/information_schema.sql',
+      'src/backend/utils/misc/guc_parameters.dat',
+      'src/include/catalog/pg_proc.dat',
+      'src/backend/utils/misc/postgresql.conf.sample',
+      'src/backend/libpq/pg_hba.conf.sample',
+      'src/backend/snowball/stopwords/english.stop',
+      'src/timezone/data/tzdata.zi',
+      'src/timezone/tznames/Default',
+      'src/timezone/tznames/America.txt',
+      'src/backend/utils/mb/Unicode/utf8_to_win1252.map',
+      'src/backend/tsearch/dicts/synonym_sample.syn',
+      'contrib/pg_trgm/pg_trgm.control',
+      'contrib/pg_trgm/pg_trgm--1.6.sql',
+      'contrib/unaccent/unaccent.rules',
+    ]) {
+      expect(delivAssets.some(pattern => matchesGlob(delivFile, pattern))).toBe(true);
+    }
+    expect(delivAssets.some(pattern => matchesGlob('src/pl/tcl/sql/pltcl_setup.sql', pattern))).toBe(false);
     const guidanceText = spec.guidance.join('\n');
     expect(guidanceText).toContain('#[cfg(windows)]');
     expect(guidanceText).toContain('windows-sys');

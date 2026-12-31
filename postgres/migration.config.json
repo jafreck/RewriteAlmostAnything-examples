@@ -8,88 +8,28 @@
       "c"
     ],
     "include": [
-      "src/backend/**",
-      "src/common/**",
-      "src/fe_utils/**",
-      "src/port/**",
-      "src/include/**",
-      "src/interfaces/libpq/**",
-      "src/pl/plpgsql/**",
-      "src/pl/plperl/**",
-      "src/pl/plpython/**",
-      "src/pl/tcl/**",
-      "src/timezone/**",
-      "src/bin/**",
+      "src/{backend,common,fe_utils,port,include,interfaces/libpq,timezone,bin}/**",
+      "src/pl/{plpgsql,plperl,plpython,tcl}/**",
       "contrib/**"
     ],
     "exclude": [
       ".git",
       "build",
       "tmp_install",
-      "src/bin/pgevent",
-      "src/bin/pg_test_fsync",
-      "src/bin/pg_test_timing",
-      "contrib/sepgsql",
-      "contrib/xml2",
-      "contrib/oid2name",
-      "contrib/vacuumlo",
+      "src/bin/{pgevent,pg_test_fsync,pg_test_timing}/**",
+      "contrib/{sepgsql,xml2,oid2name,vacuumlo}/**",
       "src/backend/snowball/libstemmer",
-      "src/backend/port/sysv_shmem.c",
-      "src/backend/port/sysv_sema.c",
-      "src/backend/port/posix_sema.c",
       "src/include/port/atomics",
-      "src/common/cryptohash_openssl.c",
-      "src/common/hmac_openssl.c",
+      "src/backend/port/{sysv_shmem,sysv_sema,posix_sema}.c",
+      "src/common/{cryptohash,hmac}_openssl.c",
       "src/common/unicode/*_test.c",
       "src/include/common/unicode_*_table.h",
       "src/timezone/zic.c",
-      "src/port/bsearch_arg.c",
-      "src/port/dirent.c",
-      "src/port/dirmod.c",
-      "src/port/dlopen.c",
-      "src/port/erand48.c",
-      "src/port/explicit_bzero.c",
-      "src/port/fls.c",
-      "src/port/fseeko.c",
-      "src/port/getaddrinfo.c",
-      "src/port/getopt.c",
-      "src/port/getopt_long.c",
-      "src/port/getrusage.c",
-      "src/port/inet_aton.c",
-      "src/port/kill.c",
-      "src/port/mkdtemp.c",
-      "src/port/open.c",
-      "src/port/pg_crc32c_*",
-      "src/port/pg_popcount_*",
-      "src/port/pread.c",
-      "src/port/preadv.c",
-      "src/port/pwrite.c",
-      "src/port/pwritev.c",
-      "src/port/qsort.c",
-      "src/port/qsort_arg.c",
-      "src/port/random.c",
-      "src/port/snprintf.c",
-      "src/port/srandom.c",
-      "src/port/strerror.c",
-      "src/port/strlcat.c",
-      "src/port/strlcpy.c",
-      "src/port/strnlen.c",
-      "src/port/strsep.c",
-      "src/port/strtof.c",
-      "src/port/strtoull.c",
-      "src/port/system.c",
-      "src/port/timer.c",
-      "src/port/unsetenv.c",
-      "src/port/win32*",
-      "src/backend/port/win32*",
-      "src/include/port/win32*",
-      "src/interfaces/libpq/win32*",
-      "src/include/port/cygwin.h",
-      "src/include/port/aix.h",
-      "src/include/port/solaris.h",
-      "src/include/port/freebsd.h",
-      "src/include/port/netbsd.h",
-      "src/include/port/openbsd.h"
+      "src/port/pg_{crc32c,popcount}_*",
+      "src/port/{bsearch_arg,dirent,dirmod,dlopen,erand48,explicit_bzero,fls,fseeko,getaddrinfo,getopt,getopt_long,getrusage,inet_aton,kill,mkdtemp,open,pread,preadv,pwrite,pwritev}.c",
+      "src/port/{qsort,qsort_arg,random,snprintf,srandom,strerror,strlcat,strlcpy,strnlen,strsep,strtof,strtoull,system,timer,unsetenv}.c",
+      "src/{port,backend/port,include/port,interfaces/libpq}/win32*",
+      "src/include/port/{cygwin,aix,solaris,freebsd,netbsd,openbsd}.h"
     ],
     "entryPoints": [
       "src/backend/main/main.c",
@@ -134,217 +74,57 @@
     },
     "assets": [
       {
-        "path": "src/backend/parser/gram.y",
-        "role": "reference"
+        "path": "src/{backend,pl/plpgsql,fe_utils,bin/psql}/**/*.{y,l}"
       },
       {
-        "path": "src/backend/parser/scan.l",
-        "role": "reference"
+        "path": "src/backend/snowball/snowball_create.pl"
       },
       {
-        "path": "src/pl/plpgsql/src/pl_gram.y",
-        "role": "reference"
+        "path": "src/test/{regress/parallel_schedule,isolation/isolation_schedule}"
       },
       {
-        "path": "src/backend/utils/adt/jsonpath_gram.y",
-        "role": "reference"
+        "path": "src/pl/{plpgsql/src,plperl,plpython,tcl}/{*.control,*--*.sql}",
+        "targetPath": "assets/postgres/pl"
       },
       {
-        "path": "src/backend/utils/adt/jsonpath_scan.l",
-        "role": "reference"
+        "path": "src/backend/utils/{misc/guc_parameters.dat,errcodes.txt,activity/wait_event_names.txt}",
+        "targetPath": "assets/postgres/utils"
       },
       {
-        "path": "src/backend/replication/repl_gram.y",
-        "role": "reference"
-      },
-      {
-        "path": "src/backend/replication/repl_scanner.l",
-        "role": "reference"
-      },
-      {
-        "path": "src/backend/replication/syncrep_gram.y",
-        "role": "reference"
-      },
-      {
-        "path": "src/backend/replication/syncrep_scanner.l",
-        "role": "reference"
-      },
-      {
-        "path": "src/backend/bootstrap/bootparse.y",
-        "role": "reference"
-      },
-      {
-        "path": "src/backend/bootstrap/bootscanner.l",
-        "role": "reference"
-      },
-      {
-        "path": "src/backend/utils/misc/guc-file.l",
-        "role": "reference"
-      },
-      {
-        "path": "src/fe_utils/psqlscan.l",
-        "role": "reference"
-      },
-      {
-        "path": "src/bin/psql/psqlscanslash.l",
-        "role": "reference"
-      },
-      {
-        "path": "src/backend/snowball/snowball_create.pl",
-        "role": "reference"
-      },
-      {
-        "path": "src/test/regress/parallel_schedule",
-        "role": "reference"
-      },
-      {
-        "path": "src/test/isolation/isolation_schedule",
-        "role": "reference"
-      },
-      {
-        "path": "src/pl/plpgsql/src/plpgsql--1.0.sql",
-        "targetPath": "assets/postgres/plpgsql--1.0.sql",
-        "role": "deliverable"
-      },
-      {
-        "path": "src/pl/plperl/*.control",
-        "targetPath": "assets/postgres/plperl-control",
-        "role": "deliverable"
-      },
-      {
-        "path": "src/pl/plperl/*--*.sql",
-        "targetPath": "assets/postgres/plperl-sql",
-        "role": "deliverable"
-      },
-      {
-        "path": "src/pl/plpython/*.control",
-        "targetPath": "assets/postgres/plpython-control",
-        "role": "deliverable"
-      },
-      {
-        "path": "src/pl/plpython/*--*.sql",
-        "targetPath": "assets/postgres/plpython-sql",
-        "role": "deliverable"
-      },
-      {
-        "path": "src/pl/tcl/*.control",
-        "targetPath": "assets/postgres/pltcl-control",
-        "role": "deliverable"
-      },
-      {
-        "path": "src/pl/tcl/*--*.sql",
-        "targetPath": "assets/postgres/pltcl-sql",
-        "role": "deliverable"
-      },
-      {
-        "path": "src/backend/utils/misc/guc_parameters.dat",
-        "targetPath": "assets/postgres/guc_parameters.dat",
-        "role": "deliverable"
-      },
-      {
-        "path": "src/backend/utils/errcodes.txt",
-        "targetPath": "assets/postgres/errcodes.txt",
-        "role": "deliverable"
-      },
-      {
-        "path": "src/backend/utils/activity/wait_event_names.txt",
-        "targetPath": "assets/postgres/wait_event_names.txt",
-        "role": "deliverable"
-      },
-      {
-        "path": "src/backend/catalog/system_views.sql",
-        "targetPath": "assets/postgres/system_views.sql",
-        "role": "deliverable"
-      },
-      {
-        "path": "src/backend/catalog/information_schema.sql",
-        "targetPath": "assets/postgres/information_schema.sql",
-        "role": "deliverable"
-      },
-      {
-        "path": "src/backend/catalog/system_functions.sql",
-        "targetPath": "assets/postgres/system_functions.sql",
-        "role": "deliverable"
-      },
-      {
-        "path": "src/backend/catalog/sql_features.txt",
-        "targetPath": "assets/postgres/sql_features.txt",
-        "role": "deliverable"
-      },
-      {
-        "path": "src/backend/catalog/sql_feature_packages.txt",
-        "targetPath": "assets/postgres/sql_feature_packages.txt",
-        "role": "deliverable"
+        "path": "src/backend/catalog/{system_views.sql,information_schema.sql,system_functions.sql,sql_features.txt,sql_feature_packages.txt}",
+        "targetPath": "assets/postgres/catalog-sql"
       },
       {
         "path": "src/include/catalog/pg_*.dat",
-        "targetPath": "assets/postgres/catalog",
-        "role": "deliverable"
+        "targetPath": "assets/postgres/catalog"
       },
       {
-        "path": "src/backend/utils/misc/postgresql.conf.sample",
-        "targetPath": "assets/postgres/conf/postgresql.conf.sample",
-        "role": "deliverable"
-      },
-      {
-        "path": "src/backend/libpq/pg_*.conf.sample",
-        "targetPath": "assets/postgres/conf",
-        "role": "deliverable"
+        "path": "src/backend/{utils/misc/postgresql.conf.sample,libpq/pg_*.conf.sample}",
+        "targetPath": "assets/postgres/conf"
       },
       {
         "path": "src/backend/snowball/stopwords/*.stop",
-        "targetPath": "assets/postgres/stopwords",
-        "role": "deliverable"
+        "targetPath": "assets/postgres/stopwords"
       },
       {
         "path": "src/timezone/data/tzdata.zi",
-        "targetPath": "assets/postgres/tzdata.zi",
-        "role": "deliverable"
+        "targetPath": "assets/postgres/tzdata.zi"
       },
       {
-        "path": "src/timezone/tznames/Default",
-        "targetPath": "assets/postgres/tznames/Default",
-        "role": "deliverable"
-      },
-      {
-        "path": "src/timezone/tznames/Australia",
-        "targetPath": "assets/postgres/tznames/Australia",
-        "role": "deliverable"
-      },
-      {
-        "path": "src/timezone/tznames/India",
-        "targetPath": "assets/postgres/tznames/India",
-        "role": "deliverable"
-      },
-      {
-        "path": "src/timezone/tznames/*.txt",
-        "targetPath": "assets/postgres/tznames",
-        "role": "deliverable"
+        "path": "src/timezone/tznames/{Default,Australia,India,*.txt}",
+        "targetPath": "assets/postgres/tznames"
       },
       {
         "path": "src/backend/utils/mb/Unicode/*.map",
-        "targetPath": "assets/postgres/encoding-maps",
-        "role": "deliverable"
+        "targetPath": "assets/postgres/encoding-maps"
       },
       {
         "path": "src/backend/tsearch/**/*.{syn,ths,affix,dict}",
-        "targetPath": "assets/postgres/tsearch-data",
-        "role": "deliverable"
+        "targetPath": "assets/postgres/tsearch-data"
       },
       {
-        "path": "contrib/*/*.control",
-        "targetPath": "assets/postgres/contrib-control",
-        "role": "deliverable"
-      },
-      {
-        "path": "contrib/*/*--*.sql",
-        "targetPath": "assets/postgres/contrib-sql",
-        "role": "deliverable"
-      },
-      {
-        "path": "contrib/*/*.rules",
-        "targetPath": "assets/postgres/contrib-rules",
-        "role": "deliverable"
+        "path": "contrib/*/{*.control,*--*.sql,*.rules}",
+        "targetPath": "assets/postgres/contrib"
       }
     ]
   },
